@@ -18,19 +18,34 @@ void main() async {
     anonKey: SupabaseConstants.supabaseAnonKey,
   );
 
-  /// نعمل instance من FavoriteProvider
-  final favoriteProvider = FavoriteProvider();
-  await favoriteProvider.loadFavorites();
-
-  /// نعمل instance من CartProvider
-  final cartProvider = CartProvider();
-  await cartProvider.loadCart(); // ✅ تحميل المنتجات المحفوظة
-
-  // No longer strictly needed since Supabase handles auth persistence,
-  // but we can keep it for now or rely on SupabaseAuthProvider
-  // Better to check Supabase session
+  // Validate session - try to refresh if exists
+  bool isLoggedIn = false;
   final session = Supabase.instance.client.auth.currentSession;
-  final isLoggedIn = session != null;
+
+  if (session != null) {
+    try {
+      // Try to refresh the session to validate it
+      await Supabase.instance.client.auth.refreshSession();
+      isLoggedIn = true;
+    } catch (e) {
+      // Session is invalid, sign out to clear stale tokens
+      debugPrint('Session invalid, signing out: $e');
+      try {
+        await Supabase.instance.client.auth.signOut();
+      } catch (_) {}
+      isLoggedIn = false;
+    }
+  }
+
+  // Create providers
+  final favoriteProvider = FavoriteProvider();
+  final cartProvider = CartProvider();
+
+  // Only load user-specific data if logged in
+  if (isLoggedIn) {
+    await favoriteProvider.loadFavorites();
+    await cartProvider.loadCart();
+  }
 
   runApp(
     MyApp(
@@ -64,7 +79,7 @@ class MyApp extends StatelessWidget {
       ],
       child: MaterialApp(
         debugShowCheckedModeBanner: false,
-        title: 'Auto Shop',
+        title: 'Car House',
         theme: ThemeData(
           useMaterial3: true,
           fontFamily: 'Poppins',

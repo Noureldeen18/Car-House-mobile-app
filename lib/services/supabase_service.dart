@@ -453,6 +453,7 @@ class SupabaseService {
     required String serviceTypeName,
     required Map<String, dynamic> vehicleInfo,
     required DateTime scheduledDate,
+    Map<String, dynamic>? customerInfo,
     String? notes,
   }) async {
     final user = currentUser;
@@ -463,10 +464,23 @@ class SupabaseService {
       'service_type_id': serviceTypeId,
       'service_type': serviceTypeName,
       'vehicle_info': vehicleInfo,
+      'customer_info': customerInfo,
       'scheduled_date': scheduledDate.toIso8601String(),
       'notes': notes,
       'status': 'scheduled',
     });
+  }
+
+  /// Cancel a booking
+  Future<void> cancelBooking(String bookingId) async {
+    final user = currentUser;
+    if (user == null) throw Exception("User must be logged in");
+
+    await _client
+        .from('workshop_bookings')
+        .update({'status': 'cancelled'})
+        .eq('id', bookingId)
+        .eq('user_id', user.id);
   }
 
   /// Get user's bookings
@@ -651,6 +665,163 @@ class SupabaseService {
     } catch (e) {
       print('Error fetching order items: $e');
       return [];
+    }
+  }
+
+  // ================= Coupons =================
+
+  /// Validate and get coupon by code
+  Future<Coupon?> validateCoupon(String code, double cartTotal) async {
+    try {
+      final response = await _client
+          .from('coupons')
+          .select('*')
+          .eq('code', code.toUpperCase())
+          .eq('is_active', true)
+          .maybeSingle();
+
+      if (response == null) return null;
+
+      final coupon = Coupon.fromMap(response);
+
+      // Check if coupon is valid for this cart total
+      if (!coupon.isValid(cartTotal)) return null;
+
+      return coupon;
+    } catch (e) {
+      print('Error validating coupon: $e');
+      return null;
+    }
+  }
+
+  /// Get active coupons (for promotional display)
+  Future<List<Coupon>> getActiveCoupons() async {
+    try {
+      final now = DateTime.now().toIso8601String();
+      final response = await _client
+          .from('coupons')
+          .select('*')
+          .eq('is_active', true)
+          .or('end_date.is.null,end_date.gte.$now');
+
+      return (response as List).map((e) => Coupon.fromMap(e)).toList();
+    } catch (e) {
+      print('Error fetching coupons: $e');
+      return [];
+    }
+  }
+
+  // ================= Reviews =================
+
+  /// Get reviews for a product
+  Future<List<Review>> getProductReviews(String productId) async {
+    try {
+      final response = await _client
+          .from('reviews')
+          .select('*, profiles(full_name)')
+          .eq('product_id', productId)
+          .eq('is_visible', true)
+          .order('created_at', ascending: false);
+
+      return (response as List).map((e) => Review.fromMap(e)).toList();
+    } catch (e) {
+      print('Error fetching reviews: $e');
+      return [];
+    }
+  }
+
+  /// Submit a review
+  Future<void> submitReview({
+    required String productId,
+    required int rating,
+    String? comment,
+  }) async {
+    final user = currentUser;
+    if (user == null) throw Exception("User must be logged in");
+
+    // Check if user already reviewed this product
+    final existing = await _client
+        .from('reviews')
+        .select('id')
+        .eq('user_id', user.id)
+        .eq('product_id', productId)
+        .maybeSingle();
+
+    if (existing != null) {
+      throw Exception("You have already reviewed this product");
+    }
+
+    // Check if user has purchased this product (verified purchase)
+    final orders = await _client
+        .from('order_items')
+        .select('id, orders!inner(user_id)')
+        .eq('product_id', productId)
+        .eq('orders.user_id', user.id)
+        .limit(1);
+
+    final isVerified = (orders as List).isNotEmpty;
+
+    await _client.from('reviews').insert({
+      'user_id': user.id,
+      'product_id': productId,
+      'rating': rating,
+      'comment': comment,
+      'is_visible': true,
+      'is_verified_purchase': isVerified,
+    });
+  }
+
+  /// Get user's reviews
+  Future<List<Review>> getUserReviews() async {
+    final user = currentUser;
+    if (user == null) return [];
+
+    try {
+      final response = await _client
+          .from('reviews')
+          .select('*, profiles(full_name)')
+          .eq('user_id', user.id)
+          .order('created_at', ascending: false);
+
+      return (response as List).map((e) => Review.fromMap(e)).toList();
+    } catch (e) {
+      print('Error fetching user reviews: $e');
+      return [];
+    }
+  }
+
+  /// Delete a review
+  Future<void> deleteReview(String reviewId) async {
+    final user = currentUser;
+    if (user == null) throw Exception("User must be logged in");
+
+    await _client
+        .from('reviews')
+        .delete()
+        .eq('id', reviewId)
+        .eq('user_id', user.id);
+  }
+
+  /// Get average rating for a product
+  Future<double> getProductAverageRating(String productId) async {
+    try {
+      final response = await _client
+          .from('reviews')
+          .select('rating')
+          .eq('product_id', productId)
+          .eq('is_visible', true);
+
+      final reviews = response as List;
+      if (reviews.isEmpty) return 0.0;
+
+      final total = reviews.fold<int>(
+        0,
+        (sum, r) => sum + (r['rating'] as int),
+      );
+      return total / reviews.length;
+    } catch (e) {
+      print('Error calculating average rating: $e');
+      return 0.0;
     }
   }
 }

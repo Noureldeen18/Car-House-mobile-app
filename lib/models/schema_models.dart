@@ -480,3 +480,131 @@ class ServiceTypeProduct {
     );
   }
 }
+
+/// Coupon model for discount validation
+class Coupon {
+  final String id;
+  final String code;
+  final String discountType; // 'percentage' or 'fixed'
+  final double discountValue;
+  final double? minPurchase;
+  final double? maxDiscount;
+  final DateTime? startDate;
+  final DateTime? endDate;
+  final int? usageLimit;
+  final int usedCount;
+  final bool isActive;
+
+  Coupon({
+    required this.id,
+    required this.code,
+    required this.discountType,
+    required this.discountValue,
+    this.minPurchase,
+    this.maxDiscount,
+    this.startDate,
+    this.endDate,
+    this.usageLimit,
+    this.usedCount = 0,
+    this.isActive = true,
+  });
+
+  factory Coupon.fromMap(Map<String, dynamic> map) {
+    return Coupon(
+      id: map['id'],
+      code: map['code'],
+      discountType: map['discount_type'],
+      discountValue: (map['discount_value'] as num).toDouble(),
+      minPurchase: map['min_purchase'] != null
+          ? (map['min_purchase'] as num).toDouble()
+          : null,
+      maxDiscount: map['max_discount'] != null
+          ? (map['max_discount'] as num).toDouble()
+          : null,
+      startDate: map['start_date'] != null
+          ? DateTime.parse(map['start_date'])
+          : null,
+      endDate: map['end_date'] != null ? DateTime.parse(map['end_date']) : null,
+      usageLimit: map['usage_limit'],
+      usedCount: map['used_count'] ?? 0,
+      isActive: map['is_active'] ?? true,
+    );
+  }
+
+  /// Check if coupon is valid
+  bool isValid(double cartTotal) {
+    final now = DateTime.now();
+
+    // Check if active
+    if (!isActive) return false;
+
+    // Check date range
+    if (startDate != null && now.isBefore(startDate!)) return false;
+    if (endDate != null && now.isAfter(endDate!)) return false;
+
+    // Check usage limit
+    if (usageLimit != null && usedCount >= usageLimit!) return false;
+
+    // Check minimum purchase
+    if (minPurchase != null && cartTotal < minPurchase!) return false;
+
+    return true;
+  }
+
+  /// Calculate discount amount
+  double calculateDiscount(double subtotal) {
+    double discount;
+
+    if (discountType == 'percentage') {
+      discount = subtotal * (discountValue / 100);
+      if (maxDiscount != null) {
+        discount = discount > maxDiscount! ? maxDiscount! : discount;
+      }
+    } else {
+      // Fixed discount
+      discount = discountValue;
+    }
+
+    // Discount cannot exceed subtotal
+    return discount > subtotal ? subtotal : discount;
+  }
+}
+
+/// Review model for product reviews
+class Review {
+  final String id;
+  final String userId;
+  final String productId;
+  final int rating;
+  final String? comment;
+  final bool isVisible;
+  final bool isVerifiedPurchase;
+  final DateTime createdAt;
+  final String? userName; // From joined profile
+
+  Review({
+    required this.id,
+    required this.userId,
+    required this.productId,
+    required this.rating,
+    this.comment,
+    this.isVisible = true,
+    this.isVerifiedPurchase = false,
+    required this.createdAt,
+    this.userName,
+  });
+
+  factory Review.fromMap(Map<String, dynamic> map) {
+    return Review(
+      id: map['id'],
+      userId: map['user_id'],
+      productId: map['product_id'],
+      rating: map['rating'],
+      comment: map['comment'],
+      isVisible: map['is_visible'] ?? true,
+      isVerifiedPurchase: map['is_verified_purchase'] ?? false,
+      createdAt: DateTime.parse(map['created_at']),
+      userName: map['profiles']?['full_name'],
+    );
+  }
+}

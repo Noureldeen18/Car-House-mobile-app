@@ -8,7 +8,9 @@ import '../../widgets/custom_image.dart';
 import '../order_sc.dart';
 
 class PaymentView extends StatefulWidget {
-  const PaymentView({super.key});
+  final Map<String, dynamic>? shippingData;
+
+  const PaymentView({super.key, this.shippingData});
 
   @override
   State<PaymentView> createState() => _PaymentViewState();
@@ -576,12 +578,13 @@ class _PaymentViewState extends State<PaymentView> {
     try {
       // 2. Prepare Order Data
       final paymentMethod = _selectedPaymentMethod == 0 ? 'card' : 'cod';
+      final shippingData = widget.shippingData;
       final shippingAddress = {
-        'address': '123 Main St', // Retrieve actual address if available
-        'city': 'Cairo',
-        'phone': _nameController.text.isNotEmpty
-            ? 'N/A'
-            : 'N/A', // Improve this later
+        'fullName': shippingData?['fullName'] ?? 'N/A',
+        'email': shippingData?['email'] ?? 'N/A',
+        'address': shippingData?['address'] ?? 'N/A',
+        'city': shippingData?['city'] ?? 'N/A',
+        'phone': shippingData?['phone'] ?? 'N/A',
       };
 
       // 3. Create Order in Supabase

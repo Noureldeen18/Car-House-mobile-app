@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../constants/colors.dart';
 import '../../../providers/supabase_auth_provider.dart';
+import '../../../providers/cart_provider.dart';
+import '../../../providers/favorite_provider.dart';
 import '../../navBar/ui/nav_bar.dart';
 import 'signup_view.dart';
 import 'forgot_password_view.dart';
@@ -104,6 +106,18 @@ class _SignInFormState extends State<SignInForm> {
     setState(() => _isLoading = false);
 
     if (error == null) {
+      // Load cart and favorites after successful login
+      if (mounted) {
+        final cartProvider = Provider.of<CartProvider>(context, listen: false);
+        final favoriteProvider = Provider.of<FavoriteProvider>(
+          context,
+          listen: false,
+        );
+        await cartProvider.loadCart();
+        await favoriteProvider.loadFavorites();
+      }
+
+      if (!mounted) return;
       Navigator.pushAndRemoveUntil(
         context,
         MaterialPageRoute(builder: (_) => const NavBar()),

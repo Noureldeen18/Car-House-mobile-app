@@ -12,6 +12,7 @@ class ShippingDataScreen extends StatefulWidget {
 class _ShippingDataScreenState extends State<ShippingDataScreen> {
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
+  final _emailController = TextEditingController();
   final _phoneController = TextEditingController();
   final _addressController = TextEditingController();
   final _cityController = TextEditingController();
@@ -36,6 +37,7 @@ class _ShippingDataScreenState extends State<ShippingDataScreen> {
   @override
   void dispose() {
     _nameController.dispose();
+    _emailController.dispose();
     _phoneController.dispose();
     _addressController.dispose();
     _cityController.dispose();
@@ -81,6 +83,14 @@ class _ShippingDataScreenState extends State<ShippingDataScreen> {
                 label: "Full Name",
                 hint: "Enter your full name",
                 icon: Icons.person_outline,
+              ),
+              const SizedBox(height: 12),
+              _buildTextField(
+                controller: _emailController,
+                label: "Email Address",
+                hint: "Enter your email address",
+                icon: Icons.email_outlined,
+                keyboardType: TextInputType.emailAddress,
               ),
               const SizedBox(height: 12),
               _buildTextField(
@@ -351,9 +361,20 @@ class _ShippingDataScreenState extends State<ShippingDataScreen> {
 
   void _submitForm() {
     if (_formKey.currentState!.validate()) {
+      final shippingData = {
+        'fullName': _nameController.text.trim(),
+        'email': _emailController.text.trim(),
+        'phone': _phoneController.text.trim(),
+        'address': _addressController.text.trim(),
+        'city': _cityController.text.trim(),
+        'deliveryOption': _deliveryOptions[_selectedDeliveryOption],
+      };
+
       Navigator.push(
         context,
-        MaterialPageRoute(builder: (_) => const PaymentView()),
+        MaterialPageRoute(
+          builder: (_) => PaymentView(shippingData: shippingData),
+        ),
       );
     }
   }

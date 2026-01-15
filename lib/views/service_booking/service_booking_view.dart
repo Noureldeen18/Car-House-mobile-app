@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../constants/colors.dart';
+import '../../constants/app_config.dart';
 import '../../services/supabase_service.dart';
 import '../../models/schema_models.dart';
 
@@ -12,10 +13,22 @@ class ServiceBookingView extends StatefulWidget {
 
 class _ServiceBookingViewState extends State<ServiceBookingView> {
   final _formKey = GlobalKey<FormState>();
-  final _vehicleMakeController = TextEditingController();
+
+  // Vehicle Information Controllers
   final _vehicleModelController = TextEditingController();
-  final _vehicleYearController = TextEditingController();
+  final _mileageController = TextEditingController();
+  final _licensePlateController = TextEditingController();
+  final _colorController = TextEditingController();
   final _notesController = TextEditingController();
+
+  // Customer Information Controllers
+  final _customerNameController = TextEditingController();
+  final _customerPhoneController = TextEditingController();
+  final _customerEmailController = TextEditingController();
+
+  // Vehicle dropdowns
+  String? _selectedMake;
+  String? _selectedYear;
 
   DateTime _scheduledDate = DateTime.now().add(const Duration(days: 1));
   TimeOfDay _scheduledTime = const TimeOfDay(hour: 9, minute: 0);
@@ -127,10 +140,14 @@ class _ServiceBookingViewState extends State<ServiceBookingView> {
 
   @override
   void dispose() {
-    _vehicleMakeController.dispose();
     _vehicleModelController.dispose();
-    _vehicleYearController.dispose();
+    _mileageController.dispose();
+    _licensePlateController.dispose();
+    _colorController.dispose();
     _notesController.dispose();
+    _customerNameController.dispose();
+    _customerPhoneController.dispose();
+    _customerEmailController.dispose();
     super.dispose();
   }
 
@@ -164,9 +181,17 @@ class _ServiceBookingViewState extends State<ServiceBookingView> {
         serviceTypeId: selectedService.id,
         serviceTypeName: selectedService.name,
         vehicleInfo: {
-          'make': _vehicleMakeController.text,
+          'make': _selectedMake ?? '',
           'model': _vehicleModelController.text,
-          'year': _vehicleYearController.text,
+          'year': _selectedYear ?? '',
+          'mileage': _mileageController.text,
+          'plate_number': _licensePlateController.text,
+          'color': _colorController.text,
+        },
+        customerInfo: {
+          'full_name': _customerNameController.text,
+          'phone': _customerPhoneController.text,
+          'email': _customerEmailController.text,
         },
         scheduledDate: scheduledDateTime,
         notes: _notesController.text.isEmpty ? null : _notesController.text,
@@ -310,6 +335,10 @@ class _ServiceBookingViewState extends State<ServiceBookingView> {
                     _buildSectionTitle("Vehicle Information"),
                     _buildVehicleInfoSection(),
 
+                    // Customer Info
+                    _buildSectionTitle("Contact Information"),
+                    _buildCustomerInfoSection(),
+
                     // Notes
                     _buildSectionTitle("Additional Notes"),
                     _buildNotesSection(),
@@ -406,7 +435,7 @@ class _ServiceBookingViewState extends State<ServiceBookingView> {
       padding: const EdgeInsets.symmetric(horizontal: 20),
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: 2,
-        childAspectRatio: 1.3,
+        childAspectRatio: 1.1, // Adjusted for better fit
         crossAxisSpacing: 12,
         mainAxisSpacing: 12,
       ),
@@ -437,40 +466,65 @@ class _ServiceBookingViewState extends State<ServiceBookingView> {
                         offset: const Offset(0, 4),
                       ),
                     ]
-                  : null,
+                  : [
+                      BoxShadow(
+                        color: Colors.black.withOpacity(0.05),
+                        blurRadius: 8,
+                        offset: const Offset(0, 2),
+                      ),
+                    ],
             ),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(
-                  _getIconForService(service.icon),
-                  size: 32,
-                  color: isSelected ? Colors.white : AppColors.primaryBlue,
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  service.name,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: isSelected ? Colors.white : AppColors.textBlack,
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  // Icon container with background
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: isSelected
+                          ? Colors.white.withOpacity(0.2)
+                          : AppColors.primaryBlue.withOpacity(0.1),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      _getIconForService(service.icon),
+                      size: 28,
+                      color: isSelected ? Colors.white : AppColors.primaryBlue,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  service.basePrice != null
-                      ? "${service.basePrice!.toStringAsFixed(0)} EGP"
-                      : "Contact us",
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.bold,
-                    color: isSelected
-                        ? Colors.white.withOpacity(0.9)
-                        : AppColors.secondaryOrange,
+                  const SizedBox(height: 10),
+                  // Service name
+                  Flexible(
+                    child: Text(
+                      service.name,
+                      textAlign: TextAlign.center,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: isSelected ? Colors.white : AppColors.textBlack,
+                      ),
+                    ),
                   ),
-                ),
-              ],
+                  const SizedBox(height: 6),
+                  // Price
+                  Text(
+                    service.basePrice != null
+                        ? "${service.basePrice!.toStringAsFixed(0)} EGP"
+                        : "Contact us",
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                      color: isSelected
+                          ? Colors.white.withOpacity(0.9)
+                          : AppColors.secondaryOrange,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         );
@@ -493,7 +547,7 @@ class _ServiceBookingViewState extends State<ServiceBookingView> {
     }
 
     return SizedBox(
-      height: 140, // Height for horizontal list
+      height: 160, // Increased height for better image display
       child: ListView.builder(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -505,22 +559,30 @@ class _ServiceBookingViewState extends State<ServiceBookingView> {
           if (product == null) return const SizedBox.shrink();
 
           return Container(
-            width: 120, // Card width
+            width: 130, // Slightly wider card
             margin: const EdgeInsets.only(right: 12),
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(12),
               border: Border.all(color: Colors.grey[200]!),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withOpacity(0.05),
+                  blurRadius: 4,
+                  offset: const Offset(0, 2),
+                ),
+              ],
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Image
-                Expanded(
-                  child: ClipRRect(
-                    borderRadius: const BorderRadius.vertical(
-                      top: Radius.circular(12),
-                    ),
+                // Image with fixed aspect ratio
+                ClipRRect(
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(12),
+                  ),
+                  child: AspectRatio(
+                    aspectRatio: 1.3, // Width:Height ratio for image
                     child: product.images.isNotEmpty
                         ? Image.network(
                             product.images.first,
@@ -544,45 +606,51 @@ class _ServiceBookingViewState extends State<ServiceBookingView> {
                           ),
                   ),
                 ),
-                // Info
-                Padding(
-                  padding: const EdgeInsets.all(8),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        product.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            "${item.quantity}x",
-                            style: TextStyle(
-                              fontSize: 10,
-                              color: Colors.grey[600],
-                              fontWeight: FontWeight.w500,
-                            ),
+                // Info - takes remaining space
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.all(8),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          product.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
                           ),
-                          if (product.price > 0)
+                        ),
+                        const SizedBox(height: 4),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
                             Text(
-                              "${product.price.toStringAsFixed(0)} EGP",
-                              style: const TextStyle(
+                              "${item.quantity}x",
+                              style: TextStyle(
                                 fontSize: 10,
-                                color: AppColors.secondaryOrange,
-                                fontWeight: FontWeight.bold,
+                                color: Colors.grey[600],
+                                fontWeight: FontWeight.w500,
                               ),
                             ),
-                        ],
-                      ),
-                    ],
+                            if (product.price > 0)
+                              Flexible(
+                                child: Text(
+                                  "${product.price.toStringAsFixed(0)} EGP",
+                                  style: const TextStyle(
+                                    fontSize: 10,
+                                    color: AppColors.secondaryOrange,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ],
@@ -713,13 +781,17 @@ class _ServiceBookingViewState extends State<ServiceBookingView> {
       ),
       child: Column(
         children: [
+          // Make Dropdown and Model Text Field
           Row(
             children: [
               Expanded(
-                child: _buildTextField(
-                  controller: _vehicleMakeController,
-                  label: "Make",
-                  hint: "e.g., Toyota",
+                child: _buildDropdownField(
+                  label: "Make (Brand)",
+                  hint: "Select Make",
+                  value: _selectedMake,
+                  items: AppConfig.carMakes,
+                  onChanged: (value) => setState(() => _selectedMake = value),
+                  isRequired: true,
                 ),
               ),
               const SizedBox(width: 12),
@@ -733,14 +805,146 @@ class _ServiceBookingViewState extends State<ServiceBookingView> {
             ],
           ),
           const SizedBox(height: 12),
-          _buildTextField(
-            controller: _vehicleYearController,
-            label: "Year",
-            hint: "e.g., 2020",
-            keyboardType: TextInputType.number,
+          // Year Dropdown and Mileage
+          Row(
+            children: [
+              Expanded(
+                child: _buildDropdownField(
+                  label: "Year",
+                  hint: "Select Year",
+                  value: _selectedYear,
+                  items: AppConfig.vehicleYears,
+                  onChanged: (value) => setState(() => _selectedYear = value),
+                  isRequired: true,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _buildTextField(
+                  controller: _mileageController,
+                  label: "Current Mileage",
+                  hint: "e.g., 50000",
+                  keyboardType: TextInputType.number,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          // License Plate and Color (Optional)
+          Row(
+            children: [
+              Expanded(
+                child: _buildTextField(
+                  controller: _licensePlateController,
+                  label: "License Plate",
+                  hint: "e.g., ABC 1234",
+                  isRequired: false,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _buildTextField(
+                  controller: _colorController,
+                  label: "Color",
+                  hint: "e.g., White",
+                  isRequired: false,
+                ),
+              ),
+            ],
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildCustomerInfoSection() {
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 20),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        children: [
+          _buildTextField(
+            controller: _customerNameController,
+            label: "Full Name",
+            hint: "Enter your full name",
+            prefixIcon: Icons.person_outline,
+          ),
+          const SizedBox(height: 12),
+          _buildTextField(
+            controller: _customerPhoneController,
+            label: "Phone Number",
+            hint: "Enter your phone number",
+            keyboardType: TextInputType.phone,
+            prefixIcon: Icons.phone_outlined,
+          ),
+          const SizedBox(height: 12),
+          _buildTextField(
+            controller: _customerEmailController,
+            label: "Email Address",
+            hint: "Enter your email",
+            keyboardType: TextInputType.emailAddress,
+            prefixIcon: Icons.email_outlined,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDropdownField({
+    required String label,
+    required String hint,
+    required String? value,
+    required List<String> items,
+    required Function(String?) onChanged,
+    bool isRequired = true,
+  }) {
+    return DropdownButtonFormField<String>(
+      value: value,
+      isExpanded: true, // Fix overflow by expanding to fill available space
+      validator: isRequired
+          ? (val) => val == null || val.isEmpty ? "Required" : null
+          : null,
+      decoration: InputDecoration(
+        labelText: label,
+        hintText: hint,
+        filled: true,
+        fillColor: const Color(0xFFF5F6F8),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide.none,
+        ),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 14,
+        ),
+      ),
+      // Custom builder for selected item display to prevent overflow
+      selectedItemBuilder: (context) {
+        return items.map((item) {
+          return Text(
+            item,
+            style: const TextStyle(fontSize: 14),
+            overflow: TextOverflow.ellipsis,
+            maxLines: 1,
+          );
+        }).toList();
+      },
+      items: items.map((item) {
+        return DropdownMenuItem<String>(
+          value: item,
+          child: Text(
+            item,
+            style: const TextStyle(fontSize: 14),
+            overflow:
+                TextOverflow.ellipsis, // Handle long text in dropdown menu
+          ),
+        );
+      }).toList(),
+      onChanged: onChanged,
     );
   }
 
@@ -749,16 +953,23 @@ class _ServiceBookingViewState extends State<ServiceBookingView> {
     required String label,
     required String hint,
     TextInputType keyboardType = TextInputType.text,
+    bool isRequired = true,
+    IconData? prefixIcon,
   }) {
     return TextFormField(
       controller: controller,
       keyboardType: keyboardType,
-      validator: (val) => val == null || val.isEmpty ? "Required" : null,
+      validator: isRequired
+          ? (val) => val == null || val.isEmpty ? "Required" : null
+          : null,
       decoration: InputDecoration(
         labelText: label,
         hintText: hint,
         filled: true,
         fillColor: const Color(0xFFF5F6F8),
+        prefixIcon: prefixIcon != null
+            ? Icon(prefixIcon, color: AppColors.primaryBlue, size: 20)
+            : null,
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
           borderSide: BorderSide.none,
