@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../constants/colors.dart';
+import '../widgets/checkout_progress_indicator.dart';
 import 'payment/payment_view.dart';
 
 class ShippingDataScreen extends StatefulWidget {
@@ -18,6 +19,28 @@ class _ShippingDataScreenState extends State<ShippingDataScreen> {
   final _cityController = TextEditingController();
 
   int _selectedDeliveryOption = 0;
+
+  // Validation patterns
+  static final _emailRegex = RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$');
+  static final _phoneRegex = RegExp(r'^[0-9]{10,15}$');
+
+  String? _validateEmail(String? value) {
+    if (value == null || value.isEmpty) return "Email is required";
+    if (!_emailRegex.hasMatch(value)) return "Enter a valid email address";
+    return null;
+  }
+
+  String? _validatePhone(String? value) {
+    if (value == null || value.isEmpty) return "Phone number is required";
+    final cleaned = value.replaceAll(RegExp(r'[\s\-\(\)]'), '');
+    if (!_phoneRegex.hasMatch(cleaned)) return "Enter a valid phone number (10-15 digits)";
+    return null;
+  }
+
+  String? _validateRequired(String? value, String fieldName) {
+    if (value == null || value.trim().isEmpty) return "$fieldName is required";
+    return null;
+  }
 
   final List<Map<String, dynamic>> _deliveryOptions = [
     {
@@ -72,7 +95,7 @@ class _ShippingDataScreenState extends State<ShippingDataScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               // Progress indicator
-              _buildProgressIndicator(1),
+              const CheckoutProgressIndicator(currentStep: 1),
               const SizedBox(height: 24),
 
               // Contact Information
@@ -91,6 +114,7 @@ class _ShippingDataScreenState extends State<ShippingDataScreen> {
                 hint: "Enter your email address",
                 icon: Icons.email_outlined,
                 keyboardType: TextInputType.emailAddress,
+                validator: _validateEmail,
               ),
               const SizedBox(height: 12),
               _buildTextField(
@@ -99,6 +123,7 @@ class _ShippingDataScreenState extends State<ShippingDataScreen> {
                 hint: "Enter your phone number",
                 icon: Icons.phone_outlined,
                 keyboardType: TextInputType.phone,
+                validator: _validatePhone,
               ),
               const SizedBox(height: 24),
 
@@ -252,62 +277,6 @@ class _ShippingDataScreenState extends State<ShippingDataScreen> {
     );
   }
 
-  Widget _buildProgressIndicator(int step) {
-    return Row(
-      children: [
-        _buildProgressStep(1, "Shipping", step >= 1),
-        Expanded(
-          child: Container(
-            height: 2,
-            color: step >= 2 ? AppColors.primaryBlue : Colors.grey[300],
-          ),
-        ),
-        _buildProgressStep(2, "Payment", step >= 2),
-        Expanded(
-          child: Container(
-            height: 2,
-            color: step >= 3 ? AppColors.primaryBlue : Colors.grey[300],
-          ),
-        ),
-        _buildProgressStep(3, "Done", step >= 3),
-      ],
-    );
-  }
-
-  Widget _buildProgressStep(int number, String label, bool isActive) {
-    return Column(
-      children: [
-        Container(
-          width: 32,
-          height: 32,
-          decoration: BoxDecoration(
-            color: isActive ? AppColors.primaryBlue : Colors.grey[300],
-            shape: BoxShape.circle,
-          ),
-          child: Center(
-            child: Text(
-              number.toString(),
-              style: TextStyle(
-                color: isActive ? Colors.white : Colors.grey[600],
-                fontWeight: FontWeight.bold,
-                fontSize: 12,
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          label,
-          style: TextStyle(
-            fontSize: 10,
-            color: isActive ? AppColors.primaryBlue : Colors.grey[500],
-            fontWeight: isActive ? FontWeight.w600 : FontWeight.normal,
-          ),
-        ),
-      ],
-    );
-  }
-
   Widget _buildSectionTitle(String title, IconData icon) {
     return Row(
       children: [
@@ -331,12 +300,12 @@ class _ShippingDataScreenState extends State<ShippingDataScreen> {
     required String hint,
     required IconData icon,
     TextInputType keyboardType = TextInputType.text,
+    String? Function(String?)? validator,
   }) {
     return TextFormField(
       controller: controller,
       keyboardType: keyboardType,
-      validator: (value) =>
-          value == null || value.isEmpty ? "This field is required" : null,
+      validator: validator ?? (value) => _validateRequired(value, label),
       decoration: InputDecoration(
         labelText: label,
         hintText: hint,

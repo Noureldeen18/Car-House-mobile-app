@@ -91,6 +91,8 @@ class Product {
   final double? comparePrice;
   final int stock;
   final double rating;
+  final int ratingCount;
+  final double totalRatings;
   final String? imageUrl;
   final String? categoryId;
   final String? categoryName;
@@ -102,6 +104,9 @@ class Product {
   // Helper to store additional images from product_images table if needed
   List<ProductImage> gallery = [];
 
+  /// Calculate average rating
+  double get averageRating => ratingCount > 0 ? totalRatings / ratingCount : rating;
+
   Product({
     required this.id,
     required this.name,
@@ -111,6 +116,8 @@ class Product {
     this.comparePrice,
     this.stock = 0,
     this.rating = 0.0,
+    this.ratingCount = 0,
+    this.totalRatings = 0.0,
     this.imageUrl,
     this.categoryId,
     this.categoryName,
@@ -154,6 +161,8 @@ class Product {
           : null,
       stock: map['stock'] ?? 0,
       rating: map['rating'] != null ? (map['rating'] as num).toDouble() : 0.0,
+      ratingCount: map['rating_count'] != null ? (map['rating_count'] as num).toInt() : 0,
+      totalRatings: map['total_ratings'] != null ? (map['total_ratings'] as num).toDouble() : 0.0,
       imageUrl: imageUrl,
       categoryId: map['category_id']?.toString(),
       categoryName:
@@ -188,6 +197,8 @@ class Product {
       'compare_price': comparePrice,
       'stock': stock,
       'rating': rating,
+      'rating_count': ratingCount,
+      'total_ratings': totalRatings,
       'image_url': imageUrl,
       'category_id': categoryId,
       'tags': tags,
@@ -222,6 +233,63 @@ class ProductImage {
   }
 }
 
+class ProductRating {
+  final String id;
+  final String userId;
+  final String productId;
+  final double rating;
+  final String? review;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  final String? userName;
+  final String? userAvatar;
+
+  ProductRating({
+    required this.id,
+    required this.userId,
+    required this.productId,
+    required this.rating,
+    this.review,
+    required this.createdAt,
+    required this.updatedAt,
+    this.userName,
+    this.userAvatar,
+  });
+
+  factory ProductRating.fromMap(Map<String, dynamic> map) {
+    final now = DateTime.now();
+    return ProductRating(
+      id: map['id']?.toString() ?? '',
+      userId: map['user_id']?.toString() ?? '',
+      productId: map['product_id']?.toString() ?? '',
+      rating: (map['rating'] as num?)?.toDouble() ?? 0.0,
+      review: map['review']?.toString(),
+      createdAt: _parseDateTime(map['created_at'], now),
+      updatedAt: _parseDateTime(map['updated_at'] ?? map['created_at'], now),
+      userName: map['profiles']?['full_name']?.toString(),
+      userAvatar: map['profiles']?['avatar_url']?.toString(),
+    );
+  }
+
+  static DateTime _parseDateTime(dynamic value, DateTime fallback) {
+    if (value == null) return fallback;
+    try {
+      return DateTime.parse(value.toString());
+    } catch (_) {
+      return fallback;
+    }
+  }
+
+  Map<String, dynamic> toMap() {
+    return {
+      'user_id': userId,
+      'product_id': productId,
+      'rating': rating,
+      'review': review,
+    };
+  }
+}
+
 class Order {
   final String id;
   final String? userId;
@@ -240,13 +308,19 @@ class Order {
   });
 
   factory Order.fromMap(Map<String, dynamic> map) {
+    DateTime createdAt;
+    try {
+      createdAt = DateTime.parse(map['created_at']);
+    } catch (_) {
+      createdAt = DateTime.now();
+    }
     return Order(
       id: map['id'],
       userId: map['user_id'],
       status: map['status'] ?? 'pending',
-      totalAmount: (map['total_amount'] as num).toDouble(),
+      totalAmount: (map['total_amount'] as num?)?.toDouble() ?? 0.0,
       shippingAddress: map['shipping_address'] ?? {},
-      createdAt: DateTime.parse(map['created_at']),
+      createdAt: createdAt,
     );
   }
 }
@@ -296,10 +370,16 @@ class Cart {
   Cart({required this.id, this.userId, required this.createdAt});
 
   factory Cart.fromMap(Map<String, dynamic> map) {
+    DateTime createdAt;
+    try {
+      createdAt = DateTime.parse(map['created_at']);
+    } catch (_) {
+      createdAt = DateTime.now();
+    }
     return Cart(
       id: map['id'],
       userId: map['user_id'],
-      createdAt: DateTime.parse(map['created_at']),
+      createdAt: createdAt,
     );
   }
 }
@@ -399,6 +479,12 @@ class ServiceType {
   });
 
   factory ServiceType.fromMap(Map<String, dynamic> map) {
+    DateTime createdAt;
+    try {
+      createdAt = DateTime.parse(map['created_at']);
+    } catch (_) {
+      createdAt = DateTime.now();
+    }
     return ServiceType(
       id: map['id'],
       name: map['name'],
@@ -410,7 +496,7 @@ class ServiceType {
       icon: map['icon'],
       isActive: map['is_active'] ?? true,
       position: map['position'] ?? 0,
-      createdAt: DateTime.parse(map['created_at']),
+      createdAt: createdAt,
     );
   }
 }
@@ -439,16 +525,29 @@ class WorkshopBooking {
   });
 
   factory WorkshopBooking.fromMap(Map<String, dynamic> map) {
+    final now = DateTime.now();
+    DateTime scheduledDate;
+    DateTime createdAt;
+    try {
+      scheduledDate = DateTime.parse(map['scheduled_date']);
+    } catch (_) {
+      scheduledDate = now;
+    }
+    try {
+      createdAt = DateTime.parse(map['created_at']);
+    } catch (_) {
+      createdAt = now;
+    }
     return WorkshopBooking(
       id: map['id'],
       userId: map['user_id'],
       serviceTypeId: map['service_type_id'],
       serviceType: map['service_type'],
       vehicleInfo: map['vehicle_info'] ?? {},
-      scheduledDate: DateTime.parse(map['scheduled_date']),
+      scheduledDate: scheduledDate,
       status: map['status'] ?? 'scheduled',
       notes: map['notes'],
-      createdAt: DateTime.parse(map['created_at']),
+      createdAt: createdAt,
     );
   }
 }

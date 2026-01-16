@@ -150,6 +150,141 @@ class SupabaseService {
     }
   }
 
+  // ================= Product Ratings =================
+
+  /// Get user's rating for a specific product
+  Future<ProductRating?> getUserProductRating(String productId) async {
+    final user = currentUser;
+    if (user == null) return null;
+
+    try {
+      final response = await _client
+          .from('product_ratings')
+          .select('*, profiles(full_name, avatar_url)')
+          .eq('product_id', productId)
+          .eq('user_id', user.id)
+          .maybeSingle();
+
+      if (response == null) return null;
+      return ProductRating.fromMap(response);
+    } catch (e) {
+      print('Error fetching user rating: $e');
+      return null;
+    }
+  }
+
+  /// Get all ratings for a product
+  Future<List<ProductRating>> getProductRatings(String productId) async {
+    try {
+      final response = await _client
+          .from('product_ratings')
+          .select('*, profiles(full_name, avatar_url)')
+          .eq('product_id', productId)
+          .order('created_at', ascending: false);
+
+      return (response as List).map((e) => ProductRating.fromMap(e)).toList();
+    } catch (e) {
+      print('Error fetching product ratings: $e');
+      return [];
+    }
+  }
+
+  /// Get rating statistics for a product
+  Future<Map<String, dynamic>> getProductRatingStats(String productId) async {
+    try {
+      final response = await _client
+          .from('product_ratings')
+          .select('rating')
+          .eq('product_id', productId);
+
+      if (response.isEmpty) {
+        return {'average': 0.0, 'count': 0, 'total': 0.0};
+      }
+
+      final ratings = (response as List).map((e) => (e['rating'] as num).toDouble()).toList();
+      final total = ratings.fold<double>(0.0, (sum, rating) => sum + rating);
+      final average = total / ratings.length;
+
+      return {
+        'average': average,
+        'count': ratings.length,
+        'total': total,
+      };
+    } catch (e) {
+      print('Error fetching rating stats: $e');
+      return {'average': 0.0, 'count': 0, 'total': 0.0};
+    }
+  }
+
+  /// Add or update a product rating
+  Future<ProductRating?> rateProduct({
+    required String productId,
+    required double rating,
+    String? review,
+  }) async {
+    final user = currentUser;
+    if (user == null) throw Exception("User must be logged in to rate");
+
+    try {
+      final data = {
+        'user_id': user.id,
+        'product_id': productId,
+        'rating': rating,
+        'review': review,
+        'updated_at': DateTime.now().toIso8601String(),
+      };
+
+      final response = await _client
+          .from('product_ratings')
+          .upsert(data, onConflict: 'user_id, product_id')
+          .select('*, profiles(full_name, avatar_url)')
+          .single();
+
+      // Update the product's average rating
+      await _updateProductAverageRating(productId);
+
+      return ProductRating.fromMap(response);
+    } catch (e) {
+      print('Error rating product: $e');
+      rethrow;
+    }
+  }
+
+  /// Delete user's rating for a product
+  Future<void> deleteProductRating(String productId) async {
+    final user = currentUser;
+    if (user == null) throw Exception("User must be logged in");
+
+    try {
+      await _client
+          .from('product_ratings')
+          .delete()
+          .eq('product_id', productId)
+          .eq('user_id', user.id);
+
+      // Update the product's average rating
+      await _updateProductAverageRating(productId);
+    } catch (e) {
+      print('Error deleting rating: $e');
+      rethrow;
+    }
+  }
+
+  /// Update product's average rating based on all ratings
+  Future<void> _updateProductAverageRating(String productId) async {
+    try {
+      final stats = await getProductRatingStats(productId);
+      
+      await _client.from('products').update({
+        'rating': stats['average'],
+        'rating_count': stats['count'],
+        'total_ratings': stats['total'],
+      }).eq('id', productId);
+    } catch (e) {
+      print('Error updating product average rating: $e');
+    }
+  }
+
   // ================= Profile =================
   Future<Profile?> getProfile() async {
     final user = currentUser;

@@ -40,6 +40,8 @@ CREATE TABLE IF NOT EXISTS public.products (
   compare_price DECIMAL(12,2),
   stock INTEGER DEFAULT 0,
   rating DECIMAL(3,2) DEFAULT 0.0,
+  rating_count INTEGER DEFAULT 0,
+  total_ratings DECIMAL(12,2) DEFAULT 0.0,
   image_url TEXT,
   category_id UUID REFERENCES public.categories(id) ON DELETE SET NULL,
   brand TEXT,
@@ -109,6 +111,25 @@ CREATE TABLE IF NOT EXISTS public.favorites (
   created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
   UNIQUE(user_id, product_id)
 );
+
+-- PRODUCT RATINGS
+CREATE TABLE IF NOT EXISTS public.product_ratings (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  user_id UUID REFERENCES public.profiles(id) ON DELETE CASCADE,
+  product_id UUID REFERENCES public.products(id) ON DELETE CASCADE,
+  rating DECIMAL(2,1) NOT NULL CHECK (rating >= 1 AND rating <= 5),
+  review TEXT,
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+  updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+  UNIQUE(user_id, product_id)
+);
+
+-- RLS for product_ratings
+ALTER TABLE public.product_ratings ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Users can view all ratings" ON public.product_ratings FOR SELECT TO public USING (true);
+CREATE POLICY "Users can create own ratings" ON public.product_ratings FOR INSERT TO authenticated WITH CHECK (auth.uid() = user_id);
+CREATE POLICY "Users can update own ratings" ON public.product_ratings FOR UPDATE TO authenticated USING (auth.uid() = user_id);
+CREATE POLICY "Users can delete own ratings" ON public.product_ratings FOR DELETE TO authenticated USING (auth.uid() = user_id);
 
 -- SERVICE TYPES
 CREATE TABLE IF NOT EXISTS public.service_types (

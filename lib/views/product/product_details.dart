@@ -5,6 +5,7 @@ import '../../providers/cart_provider.dart';
 import '../../providers/favorite_provider.dart';
 import '../../constants/colors.dart';
 import '../../widgets/custom_image.dart';
+import '../../widgets/product_rating_widget.dart';
 
 class ProductDetails extends StatefulWidget {
   final Product product;
@@ -363,6 +364,15 @@ class _ProductDetailsState extends State<ProductDetails> {
                         color: Colors.grey[600],
                         height: 1.5,
                       ),
+                    ),
+                    const SizedBox(height: 20),
+
+                    // Product Rating Widget
+                    ProductRatingWidget(
+                      product: product,
+                      onRatingUpdated: () {
+                        setState(() {});
+                      },
                     ),
                     const SizedBox(height: 20),
 

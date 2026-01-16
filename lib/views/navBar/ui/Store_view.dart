@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../../../models/schema_models.dart';
+import '../../../models/schema_models.dart' as schema;
 import '../../../constants/colors.dart';
 import '../../../providers/cart_provider.dart';
 import '../../product/product_card.dart';
@@ -55,14 +55,14 @@ class _StoreViewState extends State<StoreView> {
     List<String> categoryNames = ["All", ...categories.map((c) => c.name)];
 
     // Filter products
-    List<Product> filteredProducts = allProducts;
+    List<schema.Product> filteredProducts = allProducts;
 
     // Category filter
     if (selectedCategory != "All") {
       filteredProducts = filteredProducts.where((p) {
         final cat = categories.firstWhere(
           (c) => c.name == selectedCategory,
-          orElse: () => Category(id: '', name: ''),
+          orElse: () => schema.Category(id: '', name: ''),
         );
         return p.categoryId == cat.id || p.category == selectedCategory;
       }).toList();
@@ -372,7 +372,7 @@ class _StoreViewState extends State<StoreView> {
     );
   }
 
-  Widget _buildProductsGrid(List<Product> products) {
+  Widget _buildProductsGrid(List<schema.Product> products) {
     return GridView.builder(
       padding: const EdgeInsets.all(20),
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(

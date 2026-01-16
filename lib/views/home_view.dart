@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import '../models/schema_models.dart';
+import '../models/schema_models.dart' as schema;
 import '../providers/app_data_provider.dart';
 import '../providers/cart_provider.dart';
 import '../constants/colors.dart';
@@ -208,7 +208,7 @@ class _HomeViewState extends State<HomeView> {
   void _navigateToSeeMore(
     BuildContext context,
     String title,
-    List<Product> products,
+    List<schema.Product> products,
   ) {
     Navigator.push(
       context,
@@ -454,7 +454,7 @@ class _HomeViewState extends State<HomeView> {
 
   Widget _buildCategorySection(
     BuildContext context,
-    List<Category> categories,
+    List<schema.Category> categories,
   ) {
     // Icons mapping
     final categoryIcons = {
@@ -595,7 +595,7 @@ class _HomeViewState extends State<HomeView> {
 
   Widget _buildProductSection(
     String title,
-    List<Product> products, {
+    List<schema.Product> products, {
     bool showSeeMore = true,
     VoidCallback? onSeeMore,
   }) {

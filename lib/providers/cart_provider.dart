@@ -7,9 +7,17 @@ class CartProvider with ChangeNotifier {
   String? _cartId;
   List<schema.CartItem> _items = [];
   bool _isLoading = false;
+  bool _isOperationInProgress = false;
+  String? _error;
 
   List<schema.CartItem> get items => _items;
   bool get isLoading => _isLoading;
+  String? get error => _error;
+
+  void clearError() {
+    _error = null;
+    notifyListeners();
+  }
 
   int get itemCount => _items.fold(0, (sum, item) => sum + item.quantity);
 
@@ -39,25 +47,48 @@ class CartProvider with ChangeNotifier {
   }
 
   Future<void> addToCart(schema.Product product, {int quantity = 1}) async {
-    if (_cartId == null) await loadCart();
-    if (_cartId == null) return;
-
-    // Check if item exists to increment
-    final existingIndex = _items.indexWhere(
-      (item) => item.productId == product.id,
-    );
+    if (_isOperationInProgress) return;
+    _isOperationInProgress = true;
+    _error = null;
 
     try {
+      if (_cartId == null) await loadCart();
+      if (_cartId == null) {
+        _isOperationInProgress = false;
+        return;
+      }
+
+      // Check if item exists to increment
+      final existingIndex = _items.indexWhere(
+        (item) => item.productId == product.id,
+      );
+
       if (existingIndex >= 0) {
+        // Optimistic update for existing item
         final currentItem = _items[existingIndex];
         final newQty = currentItem.quantity + quantity;
+        
+        _items[existingIndex] = schema.CartItem(
+          id: currentItem.id,
+          cartId: currentItem.cartId,
+          productId: currentItem.productId,
+          quantity: newQty,
+          product: currentItem.product,
+        );
+        notifyListeners();
+        
         await _service.addToCart(_cartId!, product.id, newQty);
       } else {
+        // Add new item
         await _service.addToCart(_cartId!, product.id, quantity);
+        await loadCart();
       }
-      await loadCart();
     } catch (e) {
+      _error = "Failed to add item to cart";
       debugPrint("Error adding to cart: $e");
+      await loadCart(); // Sync state on error
+    } finally {
+      _isOperationInProgress = false;
     }
   }
 
