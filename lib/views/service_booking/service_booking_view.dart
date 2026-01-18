@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../../constants/colors.dart';
 import '../../constants/app_config.dart';
 import '../../services/supabase_service.dart';
@@ -84,6 +85,28 @@ class _ServiceBookingViewState extends State<ServiceBookingView> {
   void initState() {
     super.initState();
     _loadServiceTypes();
+    _loadUserProfile();
+  }
+
+  Future<void> _loadUserProfile() async {
+    try {
+      final profile = await SupabaseService().getProfile();
+      if (profile != null && mounted) {
+        setState(() {
+          if (profile.fullName != null && profile.fullName!.isNotEmpty) {
+            _customerNameController.text = profile.fullName!;
+          }
+          if (profile.phone != null && profile.phone!.isNotEmpty) {
+            _customerPhoneController.text = profile.phone!;
+          }
+          if (profile.email.isNotEmpty) {
+            _customerEmailController.text = profile.email;
+          }
+        });
+      }
+    } catch (e) {
+      print('Error loading user profile: $e');
+    }
   }
 
   Future<void> _loadServiceTypes() async {
@@ -187,11 +210,6 @@ class _ServiceBookingViewState extends State<ServiceBookingView> {
           'mileage': _mileageController.text,
           'plate_number': _licensePlateController.text,
           'color': _colorController.text,
-        },
-        customerInfo: {
-          'full_name': _customerNameController.text,
-          'phone': _customerPhoneController.text,
-          'email': _customerEmailController.text,
         },
         scheduledDate: scheduledDateTime,
         notes: _notesController.text.isEmpty ? null : _notesController.text,
@@ -839,6 +857,7 @@ class _ServiceBookingViewState extends State<ServiceBookingView> {
                   label: "License Plate",
                   hint: "e.g., ABC 1234",
                   isRequired: false,
+                  inputFormatters: [_LicensePlateFormatter()],
                 ),
               ),
               const SizedBox(width: 12),
@@ -955,10 +974,14 @@ class _ServiceBookingViewState extends State<ServiceBookingView> {
     TextInputType keyboardType = TextInputType.text,
     bool isRequired = true,
     IconData? prefixIcon,
+    List<TextInputFormatter>? inputFormatters,
   }) {
     return TextFormField(
       controller: controller,
       keyboardType: keyboardType,
+      textDirection: TextDirection.ltr,
+      textAlign: TextAlign.start,
+      inputFormatters: inputFormatters,
       validator: isRequired
           ? (val) => val == null || val.isEmpty ? "Required" : null
           : null,
@@ -993,6 +1016,8 @@ class _ServiceBookingViewState extends State<ServiceBookingView> {
       child: TextFormField(
         controller: _notesController,
         maxLines: 3,
+        textDirection: TextDirection.ltr,
+        textAlign: TextAlign.start,
         decoration: InputDecoration(
           hintText: "Any special requests or notes...",
           hintStyle: TextStyle(color: Colors.grey[400]),
@@ -1090,6 +1115,32 @@ class _ServiceBookingViewState extends State<ServiceBookingView> {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Custom formatter that adds a space after every character in license plate
+class _LicensePlateFormatter extends TextInputFormatter {
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    // Remove all spaces from the new text
+    String text = newValue.text.replaceAll(' ', '');
+
+    // Add space after each character
+    String formatted = '';
+    for (int i = 0; i < text.length; i++) {
+      formatted += text[i];
+      if (i < text.length - 1) {
+        formatted += ' ';
+      }
+    }
+
+    return TextEditingValue(
+      text: formatted,
+      selection: TextSelection.collapsed(offset: formatted.length),
     );
   }
 }

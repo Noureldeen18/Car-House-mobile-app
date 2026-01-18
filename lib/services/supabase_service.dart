@@ -201,15 +201,13 @@ class SupabaseService {
         return {'average': 0.0, 'count': 0, 'total': 0.0};
       }
 
-      final ratings = (response as List).map((e) => (e['rating'] as num).toDouble()).toList();
+      final ratings = (response as List)
+          .map((e) => (e['rating'] as num).toDouble())
+          .toList();
       final total = ratings.fold<double>(0.0, (sum, rating) => sum + rating);
       final average = total / ratings.length;
 
-      return {
-        'average': average,
-        'count': ratings.length,
-        'total': total,
-      };
+      return {'average': average, 'count': ratings.length, 'total': total};
     } catch (e) {
       print('Error fetching rating stats: $e');
       return {'average': 0.0, 'count': 0, 'total': 0.0};
@@ -274,12 +272,15 @@ class SupabaseService {
   Future<void> _updateProductAverageRating(String productId) async {
     try {
       final stats = await getProductRatingStats(productId);
-      
-      await _client.from('products').update({
-        'rating': stats['average'],
-        'rating_count': stats['count'],
-        'total_ratings': stats['total'],
-      }).eq('id', productId);
+
+      await _client
+          .from('products')
+          .update({
+            'rating': stats['average'],
+            'rating_count': stats['count'],
+            'total_ratings': stats['total'],
+          })
+          .eq('id', productId);
     } catch (e) {
       print('Error updating product average rating: $e');
     }
@@ -588,7 +589,6 @@ class SupabaseService {
     required String serviceTypeName,
     required Map<String, dynamic> vehicleInfo,
     required DateTime scheduledDate,
-    Map<String, dynamic>? customerInfo,
     String? notes,
   }) async {
     final user = currentUser;
@@ -599,7 +599,6 @@ class SupabaseService {
       'service_type_id': serviceTypeId,
       'service_type': serviceTypeName,
       'vehicle_info': vehicleInfo,
-      'customer_info': customerInfo,
       'scheduled_date': scheduledDate.toIso8601String(),
       'notes': notes,
       'status': 'scheduled',

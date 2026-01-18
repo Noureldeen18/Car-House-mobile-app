@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../constants/colors.dart';
 import '../widgets/checkout_progress_indicator.dart';
+import '../services/supabase_service.dart';
 import 'payment/payment_view.dart';
 
 class ShippingDataScreen extends StatefulWidget {
@@ -33,7 +34,8 @@ class _ShippingDataScreenState extends State<ShippingDataScreen> {
   String? _validatePhone(String? value) {
     if (value == null || value.isEmpty) return "Phone number is required";
     final cleaned = value.replaceAll(RegExp(r'[\s\-\(\)]'), '');
-    if (!_phoneRegex.hasMatch(cleaned)) return "Enter a valid phone number (10-15 digits)";
+    if (!_phoneRegex.hasMatch(cleaned))
+      return "Enter a valid phone number (10-15 digits)";
     return null;
   }
 
@@ -56,6 +58,33 @@ class _ShippingDataScreenState extends State<ShippingDataScreen> {
       'icon': Icons.rocket_launch_outlined,
     },
   ];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadUserProfile();
+  }
+
+  Future<void> _loadUserProfile() async {
+    try {
+      final profile = await SupabaseService().getProfile();
+      if (profile != null && mounted) {
+        setState(() {
+          if (profile.fullName != null && profile.fullName!.isNotEmpty) {
+            _nameController.text = profile.fullName!;
+          }
+          if (profile.phone != null && profile.phone!.isNotEmpty) {
+            _phoneController.text = profile.phone!;
+          }
+          if (profile.email.isNotEmpty) {
+            _emailController.text = profile.email;
+          }
+        });
+      }
+    } catch (e) {
+      print('Error loading user profile: $e');
+    }
+  }
 
   @override
   void dispose() {
@@ -305,6 +334,8 @@ class _ShippingDataScreenState extends State<ShippingDataScreen> {
     return TextFormField(
       controller: controller,
       keyboardType: keyboardType,
+      textDirection: TextDirection.ltr,
+      textAlign: TextAlign.start,
       validator: validator ?? (value) => _validateRequired(value, label),
       decoration: InputDecoration(
         labelText: label,
